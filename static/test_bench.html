@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinel API - Live Demonstration</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 2rem;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Login Form Styles */
+        .login-box {
+            background: #fff;
+            color: #1e293b;
+            padding: 2.5rem;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .login-box h2 { margin-top: 0; margin-bottom: 2rem; font-weight: 800; }
+        .input-group { margin-bottom: 1rem; text-align: left; }
+        .input-group label { display: block; font-size: 0.9rem; font-weight: 600; color: #475569; margin-bottom: 0.5rem; }
+        .input-group input { 
+            width: 100%; padding: 0.8rem; border: 1px solid #cbd5e1; border-radius: 6px; 
+            box-sizing: border-box; font-family: 'Inter', sans-serif; font-size: 1rem;
+        }
+        .btn-login {
+            background: var(--accent); color: white; border: none; padding: 1rem; width: 100%;
+            border-radius: 6px; font-weight: 600; font-size: 1rem; cursor: pointer; transition: 0.2s;
+        }
+        .btn-login:hover { background: #2563eb; }
+
+        /* Simulator Controls Styles */
+        .simulator-controls {
+            border: 2px dashed #475569;
+            padding: 1.5rem;
+            border-radius: 8px;
+            background: #0f172a;
+        }
+        .simulator-controls h3 { margin-top: 0; color: #cbd5e1; font-size: 1rem; text-transform: uppercase; letter-spacing: 1px; }
+        .control-row { display: flex; gap: 1rem; margin-bottom: 1rem; }
+        .control-item { flex: 1; }
+        .control-item label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.3rem; }
+        .control-item select {
+            width: 100%; padding: 0.6rem; background: #334155; color: white;
+            border: 1px solid #475569; border-radius: 4px; font-family: 'Inter', sans-serif;
+        }
+        .btn-ddos { background: var(--danger); border: none; padding: 0.8rem; color: white; border-radius: 4px; cursor: pointer; font-weight: 600; width: 100%; }
+
+        /* Dashboard Styles */
+        .dashboard {
+            background: #000;
+            flex-grow: 1;
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: monospace;
+            overflow-y: auto;
+            border: 1px solid #334155;
+        }
+        .log-entry { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px dashed #334; }
+        .log-entry span { font-weight: bold; }
+        .allow { color: var(--success); }
+        .block { color: var(--danger); }
+        .challenge { color: var(--warning); }
+
+        /* Captcha Framework */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.8); justify-content: center; align-items: center;
+            z-index: 1000; backdrop-filter: blur(4px);
+        }
+        .modal { background: var(--panel-bg); padding: 2rem; border-radius: 12px; border: 1px solid var(--warning); text-align: center; width: 330px; }
+        .captcha-box { font-size: 1.5rem; font-weight: bold; background: #000; padding: 1rem; letter-spacing: 5px; color: #fff; margin-bottom: 1rem; border-radius: 6px; user-select: none; }
+        .modal input { width: 100%; padding: 0.8rem; margin-bottom: 1rem; border-radius: 4px; border: none; box-sizing: border-box; background: #334155; color: white; text-align: center; font-size: 1.2rem; }
+        .modal button { background: var(--warning); color: black; border: none; padding: 0.8rem 2rem; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <!-- CAPTCHA MODAL (Step-Up Auth) -->
+    <div class="modal-overlay" id="captcha-modal">
+        <div class="modal">
+            <h2 style="color: var(--warning);">Security Check</h2>
+            <p>Your Trust Score is dangerously low due to behavioral anomalies. Please verify you are human.</p>
+            <div class="captcha-box" id="captcha-text">R2D2</div>
+            <input type="text" id="captcha-input" placeholder="Type letters above">
+            <button onclick="submitCaptcha()">Solve CAPTCHA</button>
+        </div>
+    </div>
+
+    <!-- LEFT PANEL: CLIENT UI & RESEARCH CONTROLS -->
+    <div style="display: flex; flex-direction: column;">
+        
+        <!-- The Fake "Frontend" -->
+        <div class="login-box">
+            <h2>Acme Finance Portal</h2>
+            <div class="input-group">
+                <label>Email Address</label>
+                <input type="text" value="admin@acme.com" readonly>
+            </div>
+            <div class="input-group">
+                <label>Password</label>
+                <input type="password" value="********" readonly>
+            </div>
+            <button class="btn-login" onclick="triggerLogin()">Secure Sign In</button>
+        </div>
+
+        <!-- The Hack/Simulator Panel -->
+        <div class="simulator-controls">
+            <h3>Attack / Telemetry Simulator</h3>
+            <p style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 1rem;">Change these values to simulate credential stuffing, geo-jumping, or botnets. Click 'Sign In' above to fire the request.</p>
+            
+            <div class="control-row">
+                <div class="control-item">
+                    <label>Simulated Geolocation (IP Override)</label>
+                    <select id="simLoc">
+                        <option value="Mumbai, India">Mumbai, India (Local Office)</option>
+                        <option value="London, UK">London, UK (Impossible Geo-Jump)</option>
+                        <option value="Moscow, RU">Moscow, RU (Known Botnet Hub)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="control-row">
+                <div class="control-item">
+                    <label>Simulated Device (User-Agent)</label>
+                    <select id="simDevice">
+                        <option value="Windows-Chrome-v119">Windows 11 / Chrome 119</option>
+                        <option value="Mac-Safari-v16">Mac OS X / Safari 16</option>
+                        <option value="python-requests/2.31">Python Requests (Scraper Bot)</option>
+                        <option value="HeadlessChrome/119.0.0.0">Headless Chrome (Bot)</option>
+                    </select>
+                </div>
+            </div>
+
+            <button class="btn-ddos" onclick="simulateVelocityAttack()">LAUNCH VOLUMETRIC BURST (LR-DDOS)</button>
+        </div>
+    </div>
+
+    <!-- RIGHT PANEL: DASHBOARD -->
+    <div class="panel">
+        <h2 style="color: white; border-bottom: 1px solid #333; padding-bottom: 1rem; margin-top: 0;">Sentinel Security Kernel</h2>
+        <div class="dashboard" id="logger">
+            <div style="color: #666;">Awaiting inbound API traffic...</div>
+        </div>
+    </div>
+
+    <script>
+        const logger = document.getElementById('logger');
+        let currentChallengeIp = "";
+        
+        // Static Session IP for the demonstration purposes to track anomalies accurately
+        const SESSION_HACKER_IP = "10.0.99.1"; 
+
+        // Captcha Logic
+        function generateCaptcha() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            let c = "";
+            for(let i=0; i<5; i++) c += chars.charAt(Math.floor(Math.random() * chars.length));
+            return c;
+        }
+
+        let currentCaptchaStr = "";
+
+        function showCaptcha() {
+            currentChallengeIp = SESSION_HACKER_IP;
+            currentCaptchaStr = generateCaptcha();
+            document.getElementById('captcha-text').innerText = currentCaptchaStr;
+            document.getElementById('captcha-input').value = "";
+            document.getElementById('captcha-modal').style.display = 'flex';
+        }
+
+        async function submitCaptcha() {
+            const val = document.getElementById('captcha-input').value.toUpperCase();
+            if (val === currentCaptchaStr) {
+                document.getElementById('captcha-modal').style.display = 'none';
+                try {
+                    const response = await fetch('/api/verify_captcha', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ip: currentChallengeIp})
+                    });
+                    logger.innerHTML = `
+                    <div class="log-entry" style="border-color: var(--success); background: #064e3b; padding: 1rem; border-radius: 8px;">
+                        <div style="font-weight: bold; color: var(--success);">CAPTCHA SOLVED - BEHAVIORAL TRUST BOOSTED</div>
+                        <div style="color: #cbd5e1; margin-top: 5px;">Human verified. Identity Trust Score explicitly increased by +35.</div>
+                    </div>` + logger.innerHTML;
+                } catch(err) { }
+            } else {
+                alert("Incorrect CAPTCHA! Try again.");
+                currentCaptchaStr = generateCaptcha();
+                document.getElementById('captcha-text').innerText = currentCaptchaStr;
+            }
+        }
+
+        function appendLog(verdict, score, flags, latency, httpCode, action) {
+            let classColor = 'allow';
+            if (verdict === 'BLOCK') classColor = 'block';
+            if (verdict === 'CHALLENGE') classColor = 'challenge';
+            
+            const html = `
+                <div class="log-entry">
+                    <div style="color: #888; font-size: 0.8rem;">${new Date().toISOString()} | Target: /login</div>
+                    <div class="${classColor}">[HTTP ${httpCode}] Verdict: ${verdict} | Trust Score: ${score}/100</div>
+                    <div style="color: #aaa; margin-top: 5px;">Flags: ${flags.length > 0 ? flags.join(', ') : 'None'}</div>
+                    <div style="color: #444; font-size: 0.8rem; margin-top: 5px;">Kernel Latency: ~${latency}ms | Action: ${action}</div>
+                </div>
+            `;
+            if (logger.innerHTML.includes('Awaiting')) logger.innerHTML = '';
+            logger.innerHTML = html + logger.innerHTML;
+        }
+
+        async function fireRequest(isDdos = false) {
+            const loc = document.getElementById('simLoc').value;
+            const ua = document.getElementById('simDevice').value;
+            const startTime = performance.now();
+            
+            try {
+                // Request hits protection
+                const response = await fetch('/api/data', {
+                    headers: { 
+                        'X-Simulated-IP': SESSION_HACKER_IP, 
+                        'X-Simulated-UA': ua,
+                        'X-Simulated-Location': loc
+                    }
+                });
+                
+                const latency = (performance.now() - startTime).toFixed(2);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    appendLog("ALLOW", 100, [], latency, response.status, "Authentication Successful");
+                } else {
+                    const verdict = data.action_required === "captcha" ? "CHALLENGE" : "BLOCK";
+                    const action = data.action_required === "captcha" ? "Step-Up Auth Triggered" : "Connection Terminated";
+                    
+                    appendLog(verdict, data.trust_score.toFixed(1), data.reasons, latency, response.status, action);
+                    
+                    if (data.action_required === "captcha" && !isDdos) {
+                        showCaptcha();
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function triggerLogin() {
+            fireRequest();
+        }
+
+        async function simulateVelocityAttack() {
+            // Fires 5 requests rapidly causing the Trust Engine to dock -70 points instantly
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => {
+                    fireRequest(true); // isDdos flag to prevent 5 captchas popping up at once
+                }, i * 150); 
+            }
+        }
+    </script>
+</body>
+</html>

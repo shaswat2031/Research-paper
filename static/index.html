@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sentinel Security Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --p-color: #00ffcc; --bg-dark: #0a0e14; --card-bg: #151c27; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-dark); color: white; display: grid; grid-template-columns: 300px 1fr; margin: 0; min-height: 100vh; }
+        aside { background: var(--card-bg); padding: 30px; border-right: 1px solid #222; }
+        main { padding: 40px; }
+        .card { background: var(--card-bg); border-radius: 12px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); margin-bottom: 20px; }
+        h1 { font-size: 1.5rem; margin-bottom: 30px; color: var(--p-color); border-bottom: 1px solid #333; padding-bottom: 15px; }
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .stat-val { font-size: 2.5rem; font-weight: bold; margin: 10px 0; }
+        .stat-label { opacity: 0.6; text-transform: uppercase; font-size: 0.8rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { text-align: left; opacity: 0.5; padding: 12px; border-bottom: 1px solid #333; }
+        td { padding: 12px; border-bottom: 1px solid #1a1a1a; }
+        .tag { padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; }
+        .tag-block { background: #ff475733; color: #ff4757; }
+        .tag-allow { background: #00ffcc33; color: #00ffcc; }
+        button { background: var(--p-color); color: black; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s; }
+        button:hover { opacity: 0.8; transform: translateY(-2px); }
+        .feed-btn { background: #ff4757; font-size: 0.7rem; color: white; margin-left: 10px; }
+    </style>
+</head>
+<body>
+    <aside>
+        <h1>SENTINEL CORE</h1>
+        <p>Phase 5: Hybrid Behavioral Dashboard</p>
+        <button onclick="trainAI()">RETRAIN AI ENGINE</button>
+        <div style="margin-top: 50px;">
+            <p class="stat-label">System Health</p>
+            <p style="color:var(--p-color)">● Active Defense</p>
+        </div>
+    </aside>
+    <main>
+        <div class="stat-grid">
+            <div class="card">
+                <p class="stat-label">Total intelligence Feed</p>
+                <div class="stat-val" id="totalLogs">0</div>
+            </div>
+            <div class="card">
+                <p class="stat-label">Threats Mitigated</p>
+                <div class="stat-val" id="threatsCount">0</div>
+            </div>
+            <div class="card">
+                <p class="stat-label">Avg Latency</p>
+                <div class="stat-val" id="latency">0ms</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Recent Behavioral Signatures</h3>
+            <div id="logTableContainer">
+                <p>Loading real-time logs...</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_BASE = window.location.origin;
+        let TOKEN = localStorage.getItem('sentinel_jwt') || "";
+
+        async function login() {
+            const user = prompt("Enter Research Admin Username:");
+            if (!user) return;
+            const res = await fetch(`${API_BASE}/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: user })
+            });
+            const data = await res.json();
+            TOKEN = data.access_token;
+            localStorage.setItem('sentinel_jwt', TOKEN);
+            updateDashboard();
+        }
+
+        async function updateDashboard() {
+            if (!TOKEN) {
+                document.getElementById('logTableContainer').innerHTML = `<button onclick="login()" style="width:100%">SECURE LOGIN REQUIRED</button>`;
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/admin/stats`, { headers: { 'token': TOKEN } });
+                if (res.status === 401) { login(); return; }
+                const data = await res.json();
+                
+                document.getElementById('totalLogs').textContent = data.total_intelligence_logs;
+                document.getElementById('threatsCount').textContent = data.threats_mitigated;
+                document.getElementById('latency').textContent = data.system_latency_overhead;
+
+                loadRecentLogs();
+            } catch(e) { console.error("Update Error:", e); }
+        }
+
+        async function loadRecentLogs() {
+            const res = await fetch(`${API_BASE}/admin/history/latest`, { headers: { 'token': TOKEN } });
+            const logs = await res.json();
+            
+            let html = `<table><tr><th>SOURCE IP</th><th>LOCATION</th><th>VERDICT</th><th>FLAGS</th><th>ACTION</th></tr>`;
+            logs.forEach(log => {
+                const tagClass = log.verdict === 'Block' ? 'tag-block' : 'tag-allow';
+                html += `<tr>
+                    <td>${log.ip_address}</td>
+                    <td><span style="color:#aaa;font-size:0.8rem">${log.location || 'Unknown'}</span></td>
+                    <td><span class="tag ${tagClass}">${log.verdict}</span></td>
+                    <td style="font-size:0.8rem;opacity:0.6">${JSON.stringify(log.flags)}</td>
+                    <td><button class="feed-btn" onclick="submitFeedback(${log.id})">Mark False Positive</button></td>
+                </tr>`;
+            });
+            html += `</table>`;
+            document.getElementById('logTableContainer').innerHTML = html;
+        }
+
+        async function submitFeedback(id) {
+            const res = await fetch(`${API_BASE}/api/feedback`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json', 'token': TOKEN },
+                body: JSON.stringify({ event_id: id })
+            });
+            if (res.status === 401) { login(); return; }
+            alert("Feedback saved! The AI will learn from this correction.");
+            updateDashboard();
+        }
+
+        async function trainAI() {
+            const res = await fetch(`${API_BASE}/admin/train`, { 
+                method: 'POST', 
+                headers: { 'token': TOKEN } 
+            });
+            if (res.status === 401) { login(); return; }
+            const result = await res.json();
+            alert(result.message);
+        }
+
+        setInterval(updateDashboard, 3000);
+        updateDashboard();
+    </script>
+</body>
+</html>
